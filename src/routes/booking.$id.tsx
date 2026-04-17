@@ -17,7 +17,7 @@ const schema = z.object({
     .min(7, "Enter a valid phone number")
     .max(20)
     .regex(/^[0-9 +()\-]+$/, "Only digits and + ( ) - allowed"),
-  tickets: z.coerce.number().int().min(1, "At least 1 ticket").max(10, "Max 10 per booking"),
+  tickets: z.number().int().min(1, "At least 1 ticket").max(10, "Max 10 per booking"),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -126,7 +126,7 @@ function BookingPage() {
 
               <Field label="Number of tickets" error={errors.tickets?.message}>
                 <input
-                  {...register("tickets")}
+                  {...register("tickets", { valueAsNumber: true })}
                   type="number"
                   min={1}
                   max={10}

@@ -81,9 +81,10 @@ function EventsPage() {
               <input
                 value={q}
                 onChange={(e) => {
-                  setQ(e.target.value);
+                  const value = e.target.value;
+                  setQ(value);
                   navigate({
-                    search: (prev) => ({ ...prev, q: e.target.value }),
+                    search: (prev: EventsSearch) => ({ ...prev, q: value }),
                     replace: true,
                   });
                 }}
@@ -95,7 +96,12 @@ function EventsPage() {
 
           <div className="mt-6 flex flex-wrap gap-2">
             <button
-              onClick={() => navigate({ search: (p) => ({ ...p, category: "" }), replace: true })}
+              onClick={() =>
+                navigate({
+                  search: (p: EventsSearch) => ({ ...p, category: "" as const }),
+                  replace: true,
+                })
+              }
               className={`rounded-full px-4 py-2 text-xs tracking-wide transition ${
                 !search.category
                   ? "bg-foreground text-background"
@@ -111,7 +117,7 @@ function EventsPage() {
                   key={c}
                   onClick={() =>
                     navigate({
-                      search: (p) => ({ ...p, category: active ? "" : c }),
+                      search: (p: EventsSearch) => ({ ...p, category: active ? "" : c }),
                       replace: true,
                     })
                   }
