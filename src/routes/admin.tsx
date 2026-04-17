@@ -1,43 +1,113 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Pencil, Trash2, X, Calendar, Users, DollarSign } from "lucide-react";
+import { toast } from "sonner";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth-context";
 import {
   CATEGORIES,
-  deleteEvent,
   formatDate,
-  getBookings,
-  getEvents,
-  upsertEvent,
+  resolveImage,
   type EventCategory,
-  type EventItem,
-} from "@/lib/events-store";
+  type EventRecord,
+} from "@/lib/event-helpers";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
-    meta: [
-      { title: "Admin — Lumière" },
-      { name: "description", content: "Manage events and review bookings." },
-    ],
+    meta: [{ title: "Admin — Lumière" }],
   }),
   component: AdminPage,
 });
 
+interface BookingRow {
+  id: string;
+  event_id: string;
+  guest_name: string;
+  guest_email: string;
+  guest_phone: string;
+  tickets: number;
+  total: number;
+  created_at: string;
+  events: { title: string } | null;
+}
+
 type Tab = "events" | "bookings";
 
 function AdminPage() {
+  const { user, isAdmin, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("events");
-  const [events, setEvents] = useState(() => getEvents());
-  const [bookings] = useState(() => getBookings());
-  const [editing, setEditing] = useState<EventItem | null>(null);
+  const [events, setEvents] = useState<EventRecord[]>([]);
+  const [bookings, setBookings] = useState<BookingRow[]>([]);
+  const [editing, setEditing] = useState<EventRecord | null>(null);
   const [creating, setCreating] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  const refresh = () => setEvents(getEvents());
+  useEffect(() => {
+    if (!authLoading && !user) {
+      navigate({ to: "/auth", search: { redirect: "/admin", mode: "signin" }, replace: true });
+    }
+  }, [authLoading, user, navigate]);
 
-  const totalRevenue = bookings.reduce((s, b) => s + b.total, 0);
+  const refresh = async () => {
+    const [{ data: ev }, { data: bk }] = await Promise.all([
+      supabase.from("events").select("*").order("event_date", { ascending: true }),
+      supabase
+        .from("bookings")
+        .select("*, events(title)")
+        .order("created_at", { ascending: false }),
+    ]);
+    setEvents((ev as EventRecord[]) ?? []);
+    setBookings((bk as unknown as BookingRow[]) ?? []);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    if (user && isAdmin) refresh();
+    else if (!authLoading) setLoading(false);
+  }, [user, isAdmin, authLoading]);
+
+  if (authLoading || !user) {
+    return (
+      <div className="min-h-screen bg-background">
+        <SiteHeader />
+        <div className="mx-auto max-w-7xl px-6 py-32 text-center text-muted-foreground">Loading…</div>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="min-h-screen bg-background">
+        <SiteHeader />
+        <div className="mx-auto max-w-2xl px-6 py-32 text-center">
+          <h1 className="font-display text-5xl">Admins only.</h1>
+          <p className="mt-4 text-muted-foreground">
+            Your account doesn't have admin access. Ask the site owner to grant you the{" "}
+            <code className="rounded bg-secondary px-2 py-0.5 text-sm">admin</code> role in the
+            <code className="rounded bg-secondary px-2 py-0.5 text-sm">user_roles</code> table.
+          </p>
+        </div>
+        <SiteFooter />
+      </div>
+    );
+  }
+
+  const totalRevenue = bookings.reduce((s, b) => s + Number(b.total), 0);
   const totalTickets = bookings.reduce((s, b) => s + b.tickets, 0);
+
+  const onDelete = async (id: string, title: string) => {
+    if (!confirm(`Delete "${title}"?`)) return;
+    const { error } = await supabase.from("events").delete().eq("id", id);
+    if (error) toast.error(error.message);
+    else {
+      toast.success("Event deleted");
+      refresh();
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -57,26 +127,12 @@ function AdminPage() {
           </button>
         </div>
 
-        {/* Stats */}
         <div className="mt-10 grid gap-4 sm:grid-cols-3">
-          <StatCard
-            icon={Calendar}
-            label="Active events"
-            value={events.length.toString()}
-          />
-          <StatCard
-            icon={Users}
-            label="Tickets booked"
-            value={totalTickets.toString()}
-          />
-          <StatCard
-            icon={DollarSign}
-            label="Revenue"
-            value={`$${totalRevenue.toFixed(2)}`}
-          />
+          <StatCard icon={Calendar} label="Active events" value={events.length.toString()} />
+          <StatCard icon={Users} label="Tickets booked" value={totalTickets.toString()} />
+          <StatCard icon={DollarSign} label="Revenue" value={`$${totalRevenue.toFixed(2)}`} />
         </div>
 
-        {/* Tabs */}
         <div className="mt-12 flex gap-2 border-b border-border">
           {(["events", "bookings"] as Tab[]).map((t) => (
             <button
@@ -88,17 +144,16 @@ function AdminPage() {
             >
               {t}
               {tab === t && (
-                <motion.div
-                  layoutId="adminTab"
-                  className="absolute inset-x-0 -bottom-px h-0.5 bg-accent"
-                />
+                <motion.div layoutId="adminTab" className="absolute inset-x-0 -bottom-px h-0.5 bg-accent" />
               )}
             </button>
           ))}
         </div>
 
         <div className="mt-8">
-          {tab === "events" ? (
+          {loading ? (
+            <p className="text-sm text-muted-foreground">Loading…</p>
+          ) : tab === "events" ? (
             <div className="overflow-hidden rounded-2xl border border-border bg-card">
               <div className="hidden grid-cols-12 gap-4 border-b border-border px-6 py-4 text-xs uppercase tracking-widest text-muted-foreground md:grid">
                 <div className="col-span-5">Event</div>
@@ -114,7 +169,7 @@ function AdminPage() {
                 >
                   <div className="col-span-5 flex items-center gap-4">
                     <img
-                      src={e.image}
+                      src={resolveImage(e.slug, e.image_url)}
                       alt=""
                       className="h-14 w-14 shrink-0 rounded-lg object-cover"
                     />
@@ -124,7 +179,7 @@ function AdminPage() {
                     </div>
                   </div>
                   <div className="col-span-2 text-sm">{e.category}</div>
-                  <div className="col-span-2 text-sm">{formatDate(e.date)}</div>
+                  <div className="col-span-2 text-sm">{formatDate(e.event_date)}</div>
                   <div className="col-span-1 text-sm">
                     {e.sold}/{e.capacity}
                   </div>
@@ -137,12 +192,7 @@ function AdminPage() {
                       <Pencil className="h-4 w-4" />
                     </button>
                     <button
-                      onClick={() => {
-                        if (confirm(`Delete "${e.title}"?`)) {
-                          deleteEvent(e.id);
-                          refresh();
-                        }
-                      }}
+                      onClick={() => onDelete(e.id, e.title)}
                       className="grid h-9 w-9 place-items-center rounded-full border border-border text-destructive transition hover:bg-destructive hover:text-destructive-foreground"
                       aria-label="Delete"
                     >
@@ -157,9 +207,6 @@ function AdminPage() {
               {bookings.length === 0 ? (
                 <div className="px-6 py-16 text-center">
                   <p className="font-display text-2xl">No bookings yet.</p>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    Bookings will appear here as customers reserve tickets.
-                  </p>
                 </div>
               ) : (
                 <>
@@ -177,21 +224,21 @@ function AdminPage() {
                       className="grid grid-cols-1 gap-4 border-b border-border px-6 py-5 last:border-0 md:grid-cols-12 md:items-center"
                     >
                       <div className="col-span-3">
-                        <p className="font-mono text-xs text-muted-foreground">{b.id}</p>
+                        <p className="font-mono text-xs text-muted-foreground">{b.id.slice(0, 8)}</p>
                         <p className="text-xs text-muted-foreground">
-                          {new Date(b.createdAt).toLocaleString()}
+                          {new Date(b.created_at).toLocaleString()}
                         </p>
                       </div>
-                      <div className="col-span-3 truncate text-sm">{b.eventTitle}</div>
-                      <div className="col-span-2 text-sm">{b.name}</div>
+                      <div className="col-span-3 truncate text-sm">{b.events?.title ?? "—"}</div>
+                      <div className="col-span-2 text-sm">{b.guest_name}</div>
                       <div className="col-span-2 truncate text-xs text-muted-foreground">
-                        {b.email}
+                        {b.guest_email}
                         <br />
-                        {b.phone}
+                        {b.guest_phone}
                       </div>
                       <div className="col-span-1 text-sm">{b.tickets}</div>
                       <div className="col-span-1 text-right font-display">
-                        ${b.total.toFixed(2)}
+                        ${Number(b.total).toFixed(2)}
                       </div>
                     </div>
                   ))}
@@ -212,8 +259,7 @@ function AdminPage() {
               setEditing(null);
               setCreating(false);
             }}
-            onSave={(ev) => {
-              upsertEvent(ev);
+            onSaved={() => {
               setEditing(null);
               setCreating(false);
               refresh();
@@ -245,31 +291,87 @@ function StatCard({
   );
 }
 
+interface EventForm {
+  id?: string;
+  slug: string;
+  title: string;
+  category: EventCategory;
+  event_date: string;
+  event_time: string;
+  location: string;
+  city: string;
+  price: number;
+  image_url: string;
+  description: string;
+  capacity: number;
+}
+
 function EventModal({
   event,
   onClose,
-  onSave,
+  onSaved,
 }: {
-  event: EventItem | null;
+  event: EventRecord | null;
   onClose: () => void;
-  onSave: (e: EventItem) => void;
+  onSaved: () => void;
 }) {
-  const [form, setForm] = useState<EventItem>(
-    event ?? {
-      id: `evt_${Math.random().toString(36).slice(2, 9)}`,
-      title: "",
-      category: "Music",
-      date: new Date().toISOString().slice(0, 10),
-      time: "20:00",
-      location: "",
-      city: "",
-      price: 50,
-      image: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200",
-      description: "",
-      capacity: 200,
-      sold: 0,
-    },
+  const [form, setForm] = useState<EventForm>(
+    event
+      ? {
+          id: event.id,
+          slug: event.slug,
+          title: event.title,
+          category: event.category as EventCategory,
+          event_date: event.event_date,
+          event_time: event.event_time,
+          location: event.location,
+          city: event.city,
+          price: Number(event.price),
+          image_url: event.image_url,
+          description: event.description,
+          capacity: event.capacity,
+        }
+      : {
+          slug: "",
+          title: "",
+          category: "Music",
+          event_date: new Date().toISOString().slice(0, 10),
+          event_time: "20:00",
+          location: "",
+          city: "",
+          price: 50,
+          image_url:
+            "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200",
+          description: "",
+          capacity: 200,
+        },
   );
+  const [saving, setSaving] = useState(false);
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    const slug =
+      form.slug ||
+      form.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 60);
+
+    const payload = { ...form, slug };
+
+    const { error } = form.id
+      ? await supabase.from("events").update(payload).eq("id", form.id)
+      : await supabase.from("events").insert(payload);
+
+    setSaving(false);
+    if (error) toast.error(error.message);
+    else {
+      toast.success(form.id ? "Event updated" : "Event created");
+      onSaved();
+    }
+  };
 
   return (
     <motion.div
@@ -293,130 +395,62 @@ function EventModal({
           </button>
         </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            onSave(form);
-          }}
-          className="max-h-[70vh] space-y-5 overflow-y-auto px-7 py-6"
-        >
+        <form onSubmit={onSubmit} className="max-h-[70vh] space-y-5 overflow-y-auto px-7 py-6">
           <Field label="Title">
-            <input
-              required
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="modal-input"
-            />
+            <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="modal-input" />
           </Field>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Category">
               <select
                 value={form.category}
-                onChange={(e) =>
-                  setForm({ ...form, category: e.target.value as EventCategory })
-                }
+                onChange={(e) => setForm({ ...form, category: e.target.value as EventCategory })}
                 className="modal-input"
               >
                 {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
+                  <option key={c} value={c}>{c}</option>
                 ))}
               </select>
             </Field>
             <Field label="Price ($)">
-              <input
-                type="number"
-                min={0}
-                value={form.price}
-                onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
-                className="modal-input"
-              />
+              <input type="number" min={0} value={form.price} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} className="modal-input" />
             </Field>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Date">
-              <input
-                type="date"
-                required
-                value={form.date}
-                onChange={(e) => setForm({ ...form, date: e.target.value })}
-                className="modal-input"
-              />
+              <input type="date" required value={form.event_date} onChange={(e) => setForm({ ...form, event_date: e.target.value })} className="modal-input" />
             </Field>
             <Field label="Time">
-              <input
-                type="time"
-                required
-                value={form.time}
-                onChange={(e) => setForm({ ...form, time: e.target.value })}
-                className="modal-input"
-              />
+              <input type="time" required value={form.event_time} onChange={(e) => setForm({ ...form, event_time: e.target.value })} className="modal-input" />
             </Field>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Venue">
-              <input
-                required
-                value={form.location}
-                onChange={(e) => setForm({ ...form, location: e.target.value })}
-                className="modal-input"
-              />
+              <input required value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} className="modal-input" />
             </Field>
             <Field label="City">
-              <input
-                required
-                value={form.city}
-                onChange={(e) => setForm({ ...form, city: e.target.value })}
-                className="modal-input"
-              />
+              <input required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="modal-input" />
             </Field>
           </div>
 
           <Field label="Capacity">
-            <input
-              type="number"
-              min={1}
-              value={form.capacity}
-              onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })}
-              className="modal-input"
-            />
+            <input type="number" min={1} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })} className="modal-input" />
           </Field>
 
           <Field label="Image URL">
-            <input
-              value={form.image}
-              onChange={(e) => setForm({ ...form, image: e.target.value })}
-              className="modal-input"
-            />
+            <input value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} className="modal-input" />
           </Field>
 
           <Field label="Description">
-            <textarea
-              required
-              rows={4}
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="modal-input resize-none"
-            />
+            <textarea required rows={4} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="modal-input resize-none" />
           </Field>
 
           <div className="flex justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full border border-border px-5 py-2.5 text-sm hover:bg-secondary"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="rounded-full bg-foreground px-6 py-2.5 text-sm text-background hover:bg-accent"
-            >
-              Save event
+            <button type="button" onClick={onClose} className="rounded-full border border-border px-5 py-2.5 text-sm hover:bg-secondary">Cancel</button>
+            <button type="submit" disabled={saving} className="rounded-full bg-foreground px-6 py-2.5 text-sm text-background hover:bg-accent disabled:opacity-60">
+              {saving ? "Saving…" : "Save event"}
             </button>
           </div>
         </form>
@@ -445,9 +479,7 @@ function EventModal({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground">
-        {label}
-      </span>
+      <span className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground">{label}</span>
       {children}
     </label>
   );

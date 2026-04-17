@@ -1,54 +1,71 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Calendar, Clock, MapPin, Users, ArrowLeft, ArrowRight } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { getEvent, formatDate } from "@/lib/events-store";
+import { supabase } from "@/integrations/supabase/client";
+import { formatDate, withDisplayImage, type EventDisplay, type EventRecord } from "@/lib/event-helpers";
 
 export const Route = createFileRoute("/events/$id")({
-  loader: ({ params }) => {
-    const event = getEvent(params.id);
-    if (!event) throw notFound();
-    return { event };
-  },
-  head: ({ loaderData }) => ({
-    meta: loaderData
-      ? [
-          { title: `${loaderData.event.title} — Lumière` },
-          { name: "description", content: loaderData.event.description.slice(0, 155) },
-          { property: "og:title", content: `${loaderData.event.title} — Lumière` },
-          { property: "og:description", content: loaderData.event.description.slice(0, 155) },
-          { property: "og:image", content: loaderData.event.image },
-        ]
-      : [],
+  head: ({ params }) => ({
+    meta: [
+      { title: `Event — Lumière` },
+      { name: "description", content: `Reserve your tickets for ${params.id}.` },
+    ],
   }),
-  notFoundComponent: NotFound,
   component: EventDetailPage,
 });
 
-function NotFound() {
-  return (
-    <div className="min-h-screen bg-background">
-      <SiteHeader />
-      <div className="mx-auto max-w-3xl px-6 py-32 text-center">
-        <h1 className="font-display text-5xl">Event not found</h1>
-        <p className="mt-4 text-muted-foreground">
-          That event may have ended or been removed from our catalog.
-        </p>
-        <Link
-          to="/events"
-          className="mt-8 inline-flex items-center gap-2 rounded-full bg-foreground px-6 py-3 text-sm text-background"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to events
-        </Link>
-      </div>
-      <SiteFooter />
-    </div>
-  );
-}
-
 function EventDetailPage() {
-  const { event } = Route.useLoaderData();
+  const { id } = Route.useParams();
+  const [event, setEvent] = useState<EventDisplay | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    supabase
+      .from("events")
+      .select("*")
+      .eq("slug", id)
+      .maybeSingle()
+      .then(({ data }) => {
+        setEvent(data ? withDisplayImage(data as EventRecord) : null);
+        setLoading(false);
+      });
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <SiteHeader />
+        <div className="mx-auto max-w-7xl px-6 py-32 text-center text-muted-foreground">
+          Loading event…
+        </div>
+      </div>
+    );
+  }
+
+  if (!event) {
+    return (
+      <div className="min-h-screen bg-background">
+        <SiteHeader />
+        <div className="mx-auto max-w-3xl px-6 py-32 text-center">
+          <h1 className="font-display text-5xl">Event not found</h1>
+          <p className="mt-4 text-muted-foreground">
+            That event may have ended or been removed from our catalog.
+          </p>
+          <Link
+            to="/events"
+            className="mt-8 inline-flex items-center gap-2 rounded-full bg-foreground px-6 py-3 text-sm text-background"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to events
+          </Link>
+        </div>
+        <SiteFooter />
+      </div>
+    );
+  }
+
   const remaining = Math.max(0, event.capacity - event.sold);
   const soldPct = Math.min(100, Math.round((event.sold / event.capacity) * 100));
 
@@ -88,8 +105,8 @@ function EventDetailPage() {
 
             <div className="mt-12 grid gap-6 sm:grid-cols-2">
               {[
-                { icon: Calendar, label: "Date", value: formatDate(event.date) },
-                { icon: Clock, label: "Doors", value: event.time },
+                { icon: Calendar, label: "Date", value: formatDate(event.event_date) },
+                { icon: Clock, label: "Doors", value: event.event_time },
                 { icon: MapPin, label: "Venue", value: `${event.location}, ${event.city}` },
                 {
                   icon: Users,
@@ -124,9 +141,9 @@ function EventDetailPage() {
 
               <div className="mt-6 flex items-baseline gap-2">
                 <span className="font-display text-4xl">
-                  {event.price === 0 ? "Free" : `$${event.price}`}
+                  {Number(event.price) === 0 ? "Free" : `$${Number(event.price)}`}
                 </span>
-                {event.price > 0 && (
+                {Number(event.price) > 0 && (
                   <span className="text-sm text-muted-foreground">/ ticket</span>
                 )}
               </div>
@@ -149,7 +166,7 @@ function EventDetailPage() {
               {remaining > 0 ? (
                 <Link
                   to="/booking/$id"
-                  params={{ id: event.id }}
+                  params={{ id: event.slug }}
                   className="group mt-8 flex w-full items-center justify-center gap-2 rounded-full bg-foreground px-6 py-4 text-sm font-medium text-background transition-all hover:bg-accent"
                 >
                   Book now

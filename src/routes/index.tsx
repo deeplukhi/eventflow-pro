@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, Sparkles, Star } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { EventCard } from "@/components/event-card";
-import { getEvents, CATEGORIES } from "@/lib/events-store";
+import { CATEGORIES, withDisplayImage, type EventDisplay, type EventRecord } from "@/lib/event-helpers";
+import { supabase } from "@/integrations/supabase/client";
 import heroImg from "@/assets/hero.jpg";
 
 export const Route = createFileRoute("/")({
@@ -47,14 +49,23 @@ const testimonials = [
 ];
 
 function HomePage() {
-  const events = getEvents();
-  const featured = events.slice(0, 4);
+  const [featured, setFeatured] = useState<EventDisplay[]>([]);
+
+  useEffect(() => {
+    supabase
+      .from("events")
+      .select("*")
+      .order("event_date", { ascending: true })
+      .limit(4)
+      .then(({ data }) => {
+        if (data) setFeatured((data as EventRecord[]).map(withDisplayImage));
+      });
+  }, []);
 
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
 
-      {/* HERO */}
       <section className="relative overflow-hidden">
         <div className="mx-auto grid max-w-7xl gap-12 px-6 pt-12 pb-24 lg:grid-cols-12 lg:gap-8 lg:px-10 lg:pt-20 lg:pb-32">
           <div className="lg:col-span-6 lg:pt-12">
@@ -147,7 +158,6 @@ function HomePage() {
         </div>
       </section>
 
-      {/* CATEGORIES */}
       <section className="border-y border-border bg-card">
         <div className="mx-auto max-w-7xl px-6 py-10 lg:px-10">
           <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
@@ -168,7 +178,6 @@ function HomePage() {
         </div>
       </section>
 
-      {/* FEATURED */}
       <section className="mx-auto max-w-7xl px-6 py-24 lg:px-10 lg:py-32">
         <div className="flex items-end justify-between gap-6">
           <div>
@@ -192,7 +201,6 @@ function HomePage() {
         </div>
       </section>
 
-      {/* TESTIMONIALS */}
       <section className="bg-foreground text-background">
         <div className="mx-auto max-w-7xl px-6 py-24 lg:px-10 lg:py-32">
           <p className="text-xs uppercase tracking-widest text-background/50">Said about us</p>
@@ -228,7 +236,6 @@ function HomePage() {
         </div>
       </section>
 
-      {/* CTA */}
       <section className="mx-auto max-w-7xl px-6 py-24 lg:px-10 lg:py-32">
         <div className="relative overflow-hidden rounded-3xl bg-card p-10 shadow-elegant md:p-20">
           <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-accent/20 blur-3xl" />
@@ -251,10 +258,11 @@ function HomePage() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                to="/admin"
+                to="/auth"
+                search={{ redirect: "/events", mode: "signup" }}
                 className="inline-flex items-center gap-2 rounded-full border border-border px-7 py-3.5 text-sm font-medium transition-all hover:bg-card"
               >
-                Host with us
+                Create account
               </Link>
             </div>
           </div>
