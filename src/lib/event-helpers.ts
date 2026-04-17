@@ -49,6 +49,18 @@ export function withDisplayImage(e: EventRecord): EventDisplay {
   return { ...e, image: resolveImage(e.slug, e.image_url) };
 }
 
+export function getRemainingTickets(event: Pick<EventRecord, "capacity" | "sold">): number {
+  return Math.max(0, event.capacity - event.sold);
+}
+
+export function formatPrice(amount: number): string {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", {
     weekday: "short",

@@ -7,6 +7,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { supabase } from "@/integrations/supabase/client";
 import {
   formatDate,
+  formatPrice,
   withDisplayImage,
   type EventDisplay,
   type EventRecord,
@@ -23,7 +24,7 @@ interface BookingRow {
 
 export const Route = createFileRoute("/success/$id")({
   head: () => ({
-    meta: [{ title: "Booking confirmed — Lumière" }],
+    meta: [{ title: "Booking confirmed — Event-pro" }],
   }),
   component: SuccessPage,
 });
@@ -148,9 +149,7 @@ function SuccessPage() {
               <Stat label="Tickets" value={String(booking.tickets)} />
               <Stat
                 label="Total paid"
-                value={
-                  Number(booking.total) === 0 ? "Free" : `$${Number(booking.total).toFixed(2)}`
-                }
+                value={Number(booking.total) === 0 ? "Free" : formatPrice(Number(booking.total))}
               />
             </div>
 

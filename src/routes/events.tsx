@@ -30,15 +30,15 @@ export const Route = createFileRoute("/events")({
   }),
   head: () => ({
     meta: [
-      { title: "All Events — Lumière" },
+      { title: "All Events — Event-pro" },
       {
         name: "description",
         content: "Browse all curated events. Filter by category, search by name or city.",
       },
-      { property: "og:title", content: "All Events — Lumière" },
+      { property: "og:title", content: "All Events — Event-pro" },
       {
         property: "og:description",
-        content: "Browse all curated events on Lumière.",
+        content: "Browse all curated events on Event-pro.",
       },
     ],
   }),

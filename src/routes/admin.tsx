@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Pencil, Trash2, X, Calendar, Users, DollarSign } from "lucide-react";
+import { Plus, Pencil, Trash2, X, Calendar, Users, IndianRupee } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/auth-context";
 import {
   CATEGORIES,
   formatDate,
+  formatPrice,
   resolveImage,
   type EventCategory,
   type EventRecord,
@@ -17,7 +18,7 @@ import {
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
-    meta: [{ title: "Admin — Lumière" }],
+    meta: [{ title: "Admin — Event-pro" }],
   }),
   component: AdminPage,
 });
@@ -74,7 +75,9 @@ function AdminPage() {
     return (
       <div className="min-h-screen bg-background">
         <SiteHeader />
-        <div className="mx-auto max-w-7xl px-6 py-32 text-center text-muted-foreground">Loading…</div>
+        <div className="mx-auto max-w-7xl px-6 py-32 text-center text-muted-foreground">
+          Loading…
+        </div>
       </div>
     );
   }
@@ -130,7 +133,7 @@ function AdminPage() {
         <div className="mt-10 grid gap-4 sm:grid-cols-3">
           <StatCard icon={Calendar} label="Active events" value={events.length.toString()} />
           <StatCard icon={Users} label="Tickets booked" value={totalTickets.toString()} />
-          <StatCard icon={DollarSign} label="Revenue" value={`$${totalRevenue.toFixed(2)}`} />
+          <StatCard icon={IndianRupee} label="Revenue" value={formatPrice(totalRevenue)} />
         </div>
 
         <div className="mt-12 flex gap-2 border-b border-border">
@@ -144,7 +147,10 @@ function AdminPage() {
             >
               {t}
               {tab === t && (
-                <motion.div layoutId="adminTab" className="absolute inset-x-0 -bottom-px h-0.5 bg-accent" />
+                <motion.div
+                  layoutId="adminTab"
+                  className="absolute inset-x-0 -bottom-px h-0.5 bg-accent"
+                />
               )}
             </button>
           ))}
@@ -224,7 +230,9 @@ function AdminPage() {
                       className="grid grid-cols-1 gap-4 border-b border-border px-6 py-5 last:border-0 md:grid-cols-12 md:items-center"
                     >
                       <div className="col-span-3">
-                        <p className="font-mono text-xs text-muted-foreground">{b.id.slice(0, 8)}</p>
+                        <p className="font-mono text-xs text-muted-foreground">
+                          {b.id.slice(0, 8)}
+                        </p>
                         <p className="text-xs text-muted-foreground">
                           {new Date(b.created_at).toLocaleString()}
                         </p>
@@ -238,7 +246,7 @@ function AdminPage() {
                       </div>
                       <div className="col-span-1 text-sm">{b.tickets}</div>
                       <div className="col-span-1 text-right font-display">
-                        ${Number(b.total).toFixed(2)}
+                        {formatPrice(Number(b.total))}
                       </div>
                     </div>
                   ))}
@@ -339,9 +347,8 @@ function EventModal({
           event_time: "20:00",
           location: "",
           city: "",
-          price: 50,
-          image_url:
-            "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200",
+          price: 2999,
+          image_url: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200",
           description: "",
           capacity: 200,
         },
@@ -390,14 +397,22 @@ function EventModal({
       >
         <div className="flex items-center justify-between border-b border-border px-7 py-5">
           <h3 className="font-display text-2xl">{event ? "Edit event" : "Create event"}</h3>
-          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full hover:bg-secondary">
+          <button
+            onClick={onClose}
+            className="grid h-9 w-9 place-items-center rounded-full hover:bg-secondary"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <form onSubmit={onSubmit} className="max-h-[70vh] space-y-5 overflow-y-auto px-7 py-6">
           <Field label="Title">
-            <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="modal-input" />
+            <input
+              required
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              className="modal-input"
+            />
           </Field>
 
           <div className="grid gap-5 sm:grid-cols-2">
@@ -408,48 +423,104 @@ function EventModal({
                 className="modal-input"
               >
                 {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
                 ))}
               </select>
             </Field>
-            <Field label="Price ($)">
-              <input type="number" min={0} value={form.price} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} className="modal-input" />
+            <Field label="Price (₹)">
+              <input
+                type="number"
+                min={0}
+                value={form.price}
+                onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
+                className="modal-input"
+              />
             </Field>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Date">
-              <input type="date" required value={form.event_date} onChange={(e) => setForm({ ...form, event_date: e.target.value })} className="modal-input" />
+              <input
+                type="date"
+                required
+                value={form.event_date}
+                onChange={(e) => setForm({ ...form, event_date: e.target.value })}
+                className="modal-input"
+              />
             </Field>
             <Field label="Time">
-              <input type="time" required value={form.event_time} onChange={(e) => setForm({ ...form, event_time: e.target.value })} className="modal-input" />
+              <input
+                type="time"
+                required
+                value={form.event_time}
+                onChange={(e) => setForm({ ...form, event_time: e.target.value })}
+                className="modal-input"
+              />
             </Field>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Venue">
-              <input required value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} className="modal-input" />
+              <input
+                required
+                value={form.location}
+                onChange={(e) => setForm({ ...form, location: e.target.value })}
+                className="modal-input"
+              />
             </Field>
             <Field label="City">
-              <input required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="modal-input" />
+              <input
+                required
+                value={form.city}
+                onChange={(e) => setForm({ ...form, city: e.target.value })}
+                className="modal-input"
+              />
             </Field>
           </div>
 
           <Field label="Capacity">
-            <input type="number" min={1} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })} className="modal-input" />
+            <input
+              type="number"
+              min={1}
+              value={form.capacity}
+              onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })}
+              className="modal-input"
+            />
           </Field>
 
           <Field label="Image URL">
-            <input value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} className="modal-input" />
+            <input
+              value={form.image_url}
+              onChange={(e) => setForm({ ...form, image_url: e.target.value })}
+              className="modal-input"
+            />
           </Field>
 
           <Field label="Description">
-            <textarea required rows={4} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="modal-input resize-none" />
+            <textarea
+              required
+              rows={4}
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              className="modal-input resize-none"
+            />
           </Field>
 
           <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={onClose} className="rounded-full border border-border px-5 py-2.5 text-sm hover:bg-secondary">Cancel</button>
-            <button type="submit" disabled={saving} className="rounded-full bg-foreground px-6 py-2.5 text-sm text-background hover:bg-accent disabled:opacity-60">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full border border-border px-5 py-2.5 text-sm hover:bg-secondary"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-full bg-foreground px-6 py-2.5 text-sm text-background hover:bg-accent disabled:opacity-60"
+            >
               {saving ? "Saving…" : "Save event"}
             </button>
           </div>
@@ -479,7 +550,9 @@ function EventModal({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground">
+        {label}
+      </span>
       {children}
     </label>
   );

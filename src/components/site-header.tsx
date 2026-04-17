@@ -1,12 +1,14 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Menu, X, Ticket, LogOut, User as UserIcon, ShieldCheck } from "lucide-react";
+import { Menu, X, Ticket, LogOut, ShieldCheck } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/lib/auth-context";
 
 const navLinks = [
   { to: "/", label: "Home" },
   { to: "/events", label: "Events" },
+  { to: "/contact", label: "Contact" },
+  { to: "/account", label: "My bookings" },
 ] as const;
 
 export function SiteHeader() {
@@ -29,7 +31,7 @@ export function SiteHeader() {
           <div className="grid h-9 w-9 place-items-center rounded-full bg-foreground text-background transition-transform group-hover:rotate-12">
             <Ticket className="h-4 w-4" />
           </div>
-          <span className="font-display text-xl font-semibold tracking-tight">Lumière</span>
+          <span className="font-display text-xl font-semibold tracking-tight">Event-pro</span>
         </Link>
 
         <nav className="hidden items-center gap-10 md:flex">
@@ -83,16 +85,11 @@ export function SiteHeader() {
                     className="absolute right-0 mt-2 w-56 overflow-hidden rounded-xl border border-border bg-card shadow-elegant"
                   >
                     <div className="border-b border-border px-4 py-3">
-                      <p className="truncate text-sm font-medium">{profile?.full_name || "Guest"}</p>
+                      <p className="truncate text-sm font-medium">
+                        {profile?.full_name || "Guest"}
+                      </p>
                       <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                     </div>
-                    <Link
-                      to="/account"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-secondary"
-                    >
-                      <UserIcon className="h-4 w-4" /> My bookings
-                    </Link>
                     {isAdmin && (
                       <Link
                         to="/admin"
@@ -160,10 +157,7 @@ export function SiteHeader() {
                   <Link to="/account" onClick={() => setOpen(false)} className="text-base">
                     My bookings
                   </Link>
-                  <button
-                    onClick={handleSignOut}
-                    className="text-left text-base text-destructive"
-                  >
+                  <button onClick={handleSignOut} className="text-left text-base text-destructive">
                     Sign out
                   </button>
                 </>

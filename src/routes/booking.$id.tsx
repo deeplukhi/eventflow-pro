@@ -10,7 +10,14 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
-import { formatDate, withDisplayImage, type EventDisplay, type EventRecord } from "@/lib/event-helpers";
+import {
+  formatDate,
+  formatPrice,
+  getRemainingTickets,
+  withDisplayImage,
+  type EventDisplay,
+  type EventRecord,
+} from "@/lib/event-helpers";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Please enter your full name").max(100),
@@ -26,9 +33,11 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+const MAX_TICKETS_PER_BOOKING = 10;
+
 export const Route = createFileRoute("/booking/$id")({
   head: () => ({
-    meta: [{ title: "Book — Lumière" }],
+    meta: [{ title: "Book — Event-pro" }],
   }),
   component: BookingPage,
 });
@@ -44,6 +53,7 @@ function BookingPage() {
   const {
     register,
     handleSubmit,
+    setValue,
     watch,
     reset,
     formState: { errors, isSubmitting },
@@ -76,8 +86,18 @@ function BookingPage() {
     }
   }, [user, profile, reset]);
 
+  const remaining = event ? getRemainingTickets(event) : 0;
+  const maxTickets = Math.min(MAX_TICKETS_PER_BOOKING, remaining || MAX_TICKETS_PER_BOOKING);
+  const isSoldOut = !!event && remaining === 0;
   const tickets = Number(watch("tickets")) || 1;
   const total = event ? tickets * Number(event.price) : 0;
+
+  useEffect(() => {
+    if (isSoldOut) return;
+    if (tickets > maxTickets) {
+      setValue("tickets", maxTickets, { shouldValidate: true });
+    }
+  }, [isSoldOut, maxTickets, setValue, tickets]);
 
   const onSubmit = async (values: FormValues) => {
     if (!event) return;
@@ -86,6 +106,18 @@ function BookingPage() {
         to: "/auth",
         search: { redirect: `/booking/${id}`, mode: "signin" },
       });
+      return;
+    }
+    if (isSoldOut) {
+      toast.error("This event is sold out.");
+      return;
+    }
+    if (values.tickets > maxTickets) {
+      toast.error(
+        maxTickets === 1
+          ? "Only 1 ticket is still available."
+          : `Only ${maxTickets} tickets are still available.`,
+      );
       return;
     }
 
@@ -98,7 +130,7 @@ function BookingPage() {
     });
 
     if (error) {
-      toast.error(error.message || "Booking failed");
+      toast.error(getBookingErrorMessage(error.message));
       return;
     }
 
@@ -131,6 +163,48 @@ function BookingPage() {
     );
   }
 
+  if (isSoldOut) {
+    return (
+      <div className="min-h-screen bg-background">
+        <SiteHeader />
+        <section className="mx-auto max-w-2xl px-6 py-24 lg:py-32">
+          <Link
+            to="/events/$id"
+            params={{ id: event.slug }}
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground link-underline"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to event
+          </Link>
+          <div className="mt-10 rounded-3xl border border-border bg-card p-8">
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">
+              Availability update
+            </p>
+            <h1 className="mt-3 font-display text-4xl text-balance">This event is sold out.</h1>
+            <p className="mt-4 text-sm text-muted-foreground">
+              Tickets are no longer available for this date. Browse the rest of the catalog to find
+              another event.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                to="/events"
+                className="rounded-full bg-foreground px-5 py-3 text-sm text-background hover:bg-accent"
+              >
+                Browse events
+              </Link>
+              <Link
+                to="/account"
+                className="rounded-full border border-border px-5 py-3 text-sm hover:bg-card"
+              >
+                View my bookings
+              </Link>
+            </div>
+          </div>
+        </section>
+        <SiteFooter />
+      </div>
+    );
+  }
+
   // Auth gate
   if (!user) {
     return (
@@ -146,8 +220,8 @@ function BookingPage() {
           </motion.div>
           <h1 className="mt-8 font-display text-5xl text-balance">Sign in to book.</h1>
           <p className="mt-5 text-muted-foreground">
-            Create a free account in seconds — your tickets, history and reminders all live in
-            one place.
+            Create a free account in seconds — your tickets, history and reminders all live in one
+            place.
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-4">
             <Link
@@ -227,10 +301,15 @@ function BookingPage() {
                   {...register("tickets", { valueAsNumber: true })}
                   type="number"
                   min={1}
-                  max={10}
+                  max={maxTickets}
                   className="input-field"
                 />
               </Field>
+
+              <p className="text-sm text-muted-foreground">
+                {remaining === 1 ? "1 ticket left." : `${remaining} tickets left.`} You can book up
+                to {maxTickets} in this reservation.
+              </p>
 
               <button
                 type="submit"
@@ -250,7 +329,11 @@ function BookingPage() {
             className="lg:col-span-5"
           >
             <div className="sticky top-24 overflow-hidden rounded-3xl border border-border bg-card shadow-soft">
-              <img src={event.image} alt={event.title} className="aspect-[5/3] w-full object-cover" />
+              <img
+                src={event.image}
+                alt={event.title}
+                className="aspect-[5/3] w-full object-cover"
+              />
               <div className="p-7">
                 <span className="rounded-full bg-accent/10 px-3 py-1 text-xs text-accent">
                   {event.category}
@@ -267,15 +350,16 @@ function BookingPage() {
                 </div>
 
                 <div className="mt-6 space-y-2 border-t border-border pt-5 text-sm">
+                  <Row label="Tickets available" value={String(remaining)} />
                   <Row
                     label={`Tickets × ${tickets}`}
-                    value={`$${(tickets * Number(event.price)).toFixed(2)}`}
+                    value={formatPrice(tickets * Number(event.price))}
                   />
                   <Row label="Service fee" value="Included" />
                   <div className="flex items-baseline justify-between border-t border-border pt-3">
                     <span className="text-muted-foreground">Total</span>
                     <span className="font-display text-2xl">
-                      {Number(event.price) === 0 ? "Free" : `$${total.toFixed(2)}`}
+                      {Number(event.price) === 0 ? "Free" : formatPrice(total)}
                     </span>
                   </div>
                 </div>
@@ -305,6 +389,17 @@ function BookingPage() {
       `}</style>
     </div>
   );
+}
+
+function getBookingErrorMessage(message?: string) {
+  if (!message) return "Booking failed. Please try again.";
+  if (message.includes("Not authenticated")) return "Please sign in to complete your booking.";
+  if (message.includes("Not enough tickets available")) {
+    return "Not enough tickets are available anymore. Please lower the quantity and try again.";
+  }
+  if (message.includes("Invalid ticket count")) return "Choose between 1 and 10 tickets.";
+  if (message.includes("Event not found")) return "This event is no longer available.";
+  return message;
 }
 
 function Field({

@@ -6,14 +6,11 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
-import {
-  formatDate,
-  resolveImage,
-} from "@/lib/event-helpers";
+import { formatDate, formatPrice, resolveImage } from "@/lib/event-helpers";
 
 export const Route = createFileRoute("/account")({
   head: () => ({
-    meta: [{ title: "My bookings — Lumière" }],
+    meta: [{ title: "My bookings — Event-pro" }],
   }),
   component: AccountPage,
 });
@@ -82,10 +79,7 @@ function AccountPage() {
       <SiteHeader />
 
       <section className="mx-auto max-w-5xl px-6 pt-12 pb-24 lg:px-10">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-        >
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
           <p className="text-xs uppercase tracking-widest text-muted-foreground">My account</p>
           <h1 className="mt-3 font-display text-5xl md:text-6xl">
             Hello, {profile?.full_name?.split(" ")[0] || "there"}.
@@ -136,18 +130,15 @@ function AccountPage() {
                       <span className="rounded-full bg-accent/10 px-3 py-1 text-xs text-accent">
                         {b.events?.category ?? "Event"}
                       </span>
-                      <h3 className="mt-2 font-display text-2xl">
-                        {b.events?.title ?? "Event"}
-                      </h3>
+                      <h3 className="mt-2 font-display text-2xl">{b.events?.title ?? "Event"}</h3>
                       {b.events && (
                         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-1.5">
-                            <Calendar className="h-3.5 w-3.5" />{" "}
-                            {formatDate(b.events.event_date)} · {b.events.event_time}
+                            <Calendar className="h-3.5 w-3.5" /> {formatDate(b.events.event_date)} ·{" "}
+                            {b.events.event_time}
                           </span>
                           <span className="inline-flex items-center gap-1.5">
-                            <MapPin className="h-3.5 w-3.5" /> {b.events.location},{" "}
-                            {b.events.city}
+                            <MapPin className="h-3.5 w-3.5" /> {b.events.location}, {b.events.city}
                           </span>
                         </div>
                       )}
@@ -158,7 +149,7 @@ function AccountPage() {
                         <span className="font-mono text-foreground">{b.id.slice(0, 8)}</span>
                       </span>
                       <span className="font-display text-lg">
-                        {Number(b.total) === 0 ? "Free" : `$${Number(b.total).toFixed(2)}`}
+                        {Number(b.total) === 0 ? "Free" : formatPrice(Number(b.total))}
                       </span>
                     </div>
                   </div>

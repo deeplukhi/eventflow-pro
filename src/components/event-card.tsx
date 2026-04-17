@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { Calendar, MapPin } from "lucide-react";
 import type { EventDisplay } from "@/lib/event-helpers";
-import { formatDate } from "@/lib/event-helpers";
+import { formatDate, formatPrice } from "@/lib/event-helpers";
 
 export function EventCard({ event, index = 0 }: { event: EventDisplay; index?: number }) {
   return (
@@ -42,10 +42,26 @@ export function EventCard({ event, index = 0 }: { event: EventDisplay; index?: n
         <div className="mt-4 flex items-baseline justify-between">
           <p className="text-sm text-muted-foreground">{event.location}</p>
           <p className="font-display text-lg">
-            {Number(event.price) === 0 ? "Free" : `$${Number(event.price)}`}
+            {Number(event.price) === 0 ? "Free" : formatPrice(Number(event.price))}
           </p>
         </div>
       </Link>
+      <div className="mt-4 flex items-center gap-3">
+        <Link
+          to="/events/$id"
+          params={{ id: event.slug }}
+          className="inline-flex flex-1 items-center justify-center rounded-full border border-border px-4 py-2.5 text-sm transition hover:border-foreground hover:bg-card"
+        >
+          View details
+        </Link>
+        <Link
+          to="/booking/$id"
+          params={{ id: event.slug }}
+          className="inline-flex flex-1 items-center justify-center rounded-full bg-foreground px-4 py-2.5 text-sm text-background transition hover:bg-accent"
+        >
+          Book now
+        </Link>
+      </div>
     </motion.article>
   );
 }

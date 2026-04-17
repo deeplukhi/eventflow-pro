@@ -5,20 +5,25 @@ import { ArrowRight, Sparkles, Star } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { EventCard } from "@/components/event-card";
-import { CATEGORIES, withDisplayImage, type EventDisplay, type EventRecord } from "@/lib/event-helpers";
+import {
+  CATEGORIES,
+  withDisplayImage,
+  type EventDisplay,
+  type EventRecord,
+} from "@/lib/event-helpers";
 import { supabase } from "@/integrations/supabase/client";
 import heroImg from "@/assets/hero.jpg";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Lumière — Curated Events & Booking" },
+      { title: "Event-pro — Curated Events & Booking" },
       {
         name: "description",
         content:
           "Discover and book unforgettable events. Music, tech, food, art, sports, and comedy — all in one curated platform.",
       },
-      { property: "og:title", content: "Lumière — Curated Events & Booking" },
+      { property: "og:title", content: "Event-pro — Curated Events & Booking" },
       {
         property: "og:description",
         content: "Discover and book unforgettable events curated for you.",
@@ -37,7 +42,7 @@ const testimonials = [
   },
   {
     quote:
-      "We sold out our chef's series in 36 hours. Lumière's curation brings exactly the right audience.",
+      "We sold out our chef's series in 36 hours. Event-pro's curation brings exactly the right audience.",
     name: "Chef Amélie Rousseau",
     role: "Maison Lune",
   },
@@ -149,7 +154,7 @@ function HomePage() {
                 <div className="rounded-2xl bg-background/90 p-5 backdrop-blur-md">
                   <p className="text-xs uppercase tracking-widest text-accent">Tonight</p>
                   <p className="mt-1 font-display text-xl">Midnight Symphony</p>
-                  <p className="mt-1 text-xs text-muted-foreground">The Ember Hall · 8:00 PM</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Royal Opera House · 8:00 PM</p>
                 </div>
               </div>
             </div>

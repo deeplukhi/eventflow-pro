@@ -17,7 +17,7 @@ export const Route = createFileRoute("/auth")({
     mode: search.mode === "signup" ? "signup" : "signin",
   }),
   head: () => ({
-    meta: [{ title: "Sign in — Lumière" }],
+    meta: [{ title: "Sign in — Event-pro" }],
   }),
   component: AuthPage,
 });
@@ -96,7 +96,7 @@ function AuthPage() {
             <p className="text-muted-foreground">
               <span className="font-display text-2xl text-foreground">38k+</span>
               <br />
-              tickets booked through Lumière
+              tickets booked through Event-pro
             </p>
             <p className="text-muted-foreground">
               <span className="font-display text-2xl text-foreground">120+</span>

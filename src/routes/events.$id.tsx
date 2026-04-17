@@ -5,12 +5,19 @@ import { Calendar, Clock, MapPin, Users, ArrowLeft, ArrowRight } from "lucide-re
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { supabase } from "@/integrations/supabase/client";
-import { formatDate, withDisplayImage, type EventDisplay, type EventRecord } from "@/lib/event-helpers";
+import {
+  formatDate,
+  formatPrice,
+  getRemainingTickets,
+  withDisplayImage,
+  type EventDisplay,
+  type EventRecord,
+} from "@/lib/event-helpers";
 
 export const Route = createFileRoute("/events/$id")({
   head: ({ params }) => ({
     meta: [
-      { title: `Event — Lumière` },
+      { title: `Event — Event-pro` },
       { name: "description", content: `Reserve your tickets for ${params.id}.` },
     ],
   }),
@@ -66,7 +73,7 @@ function EventDetailPage() {
     );
   }
 
-  const remaining = Math.max(0, event.capacity - event.sold);
+  const remaining = getRemainingTickets(event);
   const soldPct = Math.min(100, Math.round((event.sold / event.capacity) * 100));
 
   return (
@@ -141,7 +148,7 @@ function EventDetailPage() {
 
               <div className="mt-6 flex items-baseline gap-2">
                 <span className="font-display text-4xl">
-                  {Number(event.price) === 0 ? "Free" : `$${Number(event.price)}`}
+                  {Number(event.price) === 0 ? "Free" : formatPrice(Number(event.price))}
                 </span>
                 {Number(event.price) > 0 && (
                   <span className="text-sm text-muted-foreground">/ ticket</span>

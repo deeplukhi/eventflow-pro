@@ -11,11 +11,11 @@ export function SiteFooter() {
               <div className="grid h-9 w-9 place-items-center rounded-full bg-background text-foreground">
                 <Ticket className="h-4 w-4" />
               </div>
-              <span className="font-display text-xl">Lumière</span>
+              <span className="font-display text-xl">Event-pro</span>
             </div>
             <p className="mt-4 max-w-sm text-sm text-background/60">
-              A curated platform for unforgettable evenings. Music, art, food, ideas — booked in
-              two taps.
+              A curated platform for unforgettable evenings. Music, art, food, ideas — booked in two
+              taps.
             </p>
           </div>
           <div>
@@ -23,9 +23,21 @@ export function SiteFooter() {
               Explore
             </h4>
             <ul className="mt-4 space-y-2 text-sm">
-              <li><Link to="/events" className="link-underline">All events</Link></li>
-              <li><Link to="/" className="link-underline">Categories</Link></li>
-              <li><Link to="/admin" className="link-underline">Admin</Link></li>
+              <li>
+                <Link to="/events" className="link-underline">
+                  All events
+                </Link>
+              </li>
+              <li>
+                <Link to="/contact" className="link-underline">
+                  Contact
+                </Link>
+              </li>
+              <li>
+                <Link to="/account" className="link-underline">
+                  My bookings
+                </Link>
+              </li>
             </ul>
           </div>
           <div>
@@ -33,13 +45,21 @@ export function SiteFooter() {
               Contact
             </h4>
             <ul className="mt-4 space-y-2 text-sm text-background/70">
-              <li>hello@lumiere.events</li>
-              <li>+1 (415) 555 0199</li>
+              <li>
+                <a href="mailto:eventpro@gmail.com" className="link-underline">
+                  eventpro@gmail.com
+                </a>
+              </li>
+              <li>
+                <a href="tel:+918460908591" className="link-underline">
+                  +91 8460908591
+                </a>
+              </li>
             </ul>
           </div>
         </div>
         <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-background/10 pt-6 text-xs text-background/40 md:flex-row">
-          <p>© {new Date().getFullYear()} Lumière Events. A university capstone project.</p>
+          <p>© {new Date().getFullYear()} Event-pro Events. A university capstone project.</p>
           <p>Designed with intention.</p>
         </div>
       </div>

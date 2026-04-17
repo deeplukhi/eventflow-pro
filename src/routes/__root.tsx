@@ -31,10 +31,10 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lumière — Curated Events & Booking" },
+      { title: "Event-pro — Curated Events & Booking" },
       { name: "description", content: "Discover and book unforgettable events. Music, tech, food, art, sports, and comedy — all in one curated platform." },
-      { name: "author", content: "Lumière" },
-      { property: "og:title", content: "Lumière — Curated Events & Booking" },
+      { name: "author", content: "Event-pro" },
+      { property: "og:title", content: "Event-pro — Curated Events & Booking" },
       { property: "og:description", content: "Discover and book unforgettable events. Music, tech, food, art, sports, and comedy." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

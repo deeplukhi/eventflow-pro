@@ -41,12 +41,12 @@ const initialEvents: EventItem[] = [
     category: "Music",
     date: "2026-05-18",
     time: "20:00",
-    location: "The Ember Hall",
-    city: "Brooklyn, NY",
-    price: 65,
+    location: "Royal Opera House",
+    city: "Mumbai, Maharashtra",
+    price: 4999,
     image: musicImg,
     description:
-      "An immersive orchestral experience under amber stage lights. The Midnight Symphony reimagines classical pieces with modern electronic textures, performed by a 40-piece ensemble in the historic Ember Hall.",
+      "An immersive orchestral experience under amber stage lights. The Midnight Symphony reimagines classical pieces with modern electronic textures, performed by a 40-piece ensemble at Mumbai's historic Royal Opera House.",
     capacity: 1200,
     sold: 847,
   },
@@ -56,12 +56,12 @@ const initialEvents: EventItem[] = [
     category: "Tech",
     date: "2026-06-04",
     time: "09:30",
-    location: "Convene Center",
-    city: "Austin, TX",
-    price: 249,
+    location: "Bharat Mandapam Convention Centre",
+    city: "New Delhi, Delhi",
+    price: 12999,
     image: techImg,
     description:
-      "Three days of talks, workshops, and demos from the people building the next generation of developer tools. Limited badges available — bring your laptop.",
+      "Three days of talks, workshops, and demos from the people building the next generation of developer tools. Limited badges available — bring your laptop to New Delhi.",
     capacity: 800,
     sold: 612,
   },
@@ -71,12 +71,12 @@ const initialEvents: EventItem[] = [
     category: "Food",
     date: "2026-05-02",
     time: "19:00",
-    location: "Maison Lune",
-    city: "San Francisco, CA",
-    price: 180,
+    location: "The Leela Palace",
+    city: "Bengaluru, Karnataka",
+    price: 8999,
     image: foodImg,
     description:
-      "A nine-course tasting menu by chef Amélie Rousseau, paired with biodynamic wines. Intimate setting, candlelit, twenty-four guests only.",
+      "A nine-course tasting menu by chef Amélie Rousseau, paired with biodynamic wines. Intimate setting, candlelit, twenty-four guests only, inside The Leela Palace.",
     capacity: 24,
     sold: 19,
   },
@@ -86,12 +86,12 @@ const initialEvents: EventItem[] = [
     category: "Art",
     date: "2026-04-26",
     time: "18:30",
-    location: "North Wing Gallery",
-    city: "Chicago, IL",
+    location: "NGMA",
+    city: "New Delhi, Delhi",
     price: 0,
     image: artImg,
     description:
-      "Opening night of the After Image collection — twelve contemporary artists exploring memory, surface, and time. Complimentary entry, RSVP required.",
+      "Opening night of the After Image collection — twelve contemporary artists exploring memory, surface, and time. Complimentary entry at NGMA, RSVP required.",
     capacity: 300,
     sold: 187,
   },
@@ -101,12 +101,12 @@ const initialEvents: EventItem[] = [
     category: "Sports",
     date: "2026-07-12",
     time: "16:00",
-    location: "Crescent Stadium",
-    city: "Miami, FL",
-    price: 95,
+    location: "Narendra Modi Stadium",
+    city: "Ahmedabad, Gujarat",
+    price: 6999,
     image: sportsImg,
     description:
-      "The grand final under the coral Miami sky. Two undefeated teams, one trophy. Fireworks show after the match.",
+      "The grand final under the Ahmedabad sky. Two undefeated teams, one trophy. Fireworks show after the match.",
     capacity: 25000,
     sold: 18420,
   },
@@ -116,12 +116,12 @@ const initialEvents: EventItem[] = [
     category: "Comedy",
     date: "2026-05-09",
     time: "22:00",
-    location: "The Velvet Room",
-    city: "Los Angeles, CA",
-    price: 45,
+    location: "The Habitat",
+    city: "Mumbai, Maharashtra",
+    price: 3499,
     image: comedyImg,
     description:
-      "Five comedians, one mic, zero filter. A late-night showcase featuring rising stars and surprise headliners. 18+.",
+      "Five comedians, one mic, zero filter. A late-night showcase featuring rising stars and surprise headliners in Mumbai. 18+.",
     capacity: 220,
     sold: 198,
   },
@@ -154,7 +154,10 @@ export function getEvents(): EventItem[] {
   // Re-hydrate images from imports if missing (in case bundled URLs changed)
   return stored.map((e) => {
     const seed = initialEvents.find((s) => s.id === e.id);
-    return seed && !e.image.startsWith("http") && !e.image.startsWith("/") && !e.image.startsWith("data:")
+    return seed &&
+      !e.image.startsWith("http") &&
+      !e.image.startsWith("/") &&
+      !e.image.startsWith("data:")
       ? { ...e, image: e.image || seed.image }
       : e;
   });
