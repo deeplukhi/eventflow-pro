@@ -1,12 +1,16 @@
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Calendar, MapPin } from "lucide-react";
+import { ArrowLeft, ArrowRight, Calendar, Lock, MapPin } from "lucide-react";
+import { toast } from "sonner";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { addBooking, getEvent, formatDate } from "@/lib/events-store";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth-context";
+import { formatDate, withDisplayImage, type EventDisplay, type EventRecord } from "@/lib/event-helpers";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Please enter your full name").max(100),
@@ -23,50 +27,148 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 export const Route = createFileRoute("/booking/$id")({
-  loader: ({ params }) => {
-    const event = getEvent(params.id);
-    if (!event) throw notFound();
-    return { event };
-  },
-  head: ({ loaderData }) => ({
-    meta: loaderData
-      ? [
-          { title: `Book ${loaderData.event.title} — Lumière` },
-          { name: "description", content: `Reserve your tickets for ${loaderData.event.title}.` },
-        ]
-      : [],
+  head: () => ({
+    meta: [{ title: "Book — Lumière" }],
   }),
   component: BookingPage,
 });
 
 function BookingPage() {
-  const { event } = Route.useLoaderData();
+  const { id } = Route.useParams();
   const navigate = useNavigate();
+  const { user, profile, loading: authLoading } = useAuth();
+
+  const [event, setEvent] = useState<EventDisplay | null>(null);
+  const [loading, setLoading] = useState(true);
+
   const {
     register,
     handleSubmit,
     watch,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { name: "", email: "", phone: "", tickets: 1 },
   });
 
+  useEffect(() => {
+    supabase
+      .from("events")
+      .select("*")
+      .eq("slug", id)
+      .maybeSingle()
+      .then(({ data }) => {
+        setEvent(data ? withDisplayImage(data as EventRecord) : null);
+        setLoading(false);
+      });
+  }, [id]);
+
+  // Pre-fill form once auth + profile load
+  useEffect(() => {
+    if (user) {
+      reset({
+        name: profile?.full_name || "",
+        email: user.email || "",
+        phone: profile?.phone || "",
+        tickets: 1,
+      });
+    }
+  }, [user, profile, reset]);
+
   const tickets = Number(watch("tickets")) || 1;
-  const total = tickets * event.price;
+  const total = event ? tickets * Number(event.price) : 0;
 
   const onSubmit = async (values: FormValues) => {
-    const booking = addBooking({
-      eventId: event.id,
-      eventTitle: event.title,
-      name: values.name,
-      email: values.email,
-      phone: values.phone,
-      tickets: values.tickets,
-      total: values.tickets * event.price,
+    if (!event) return;
+    if (!user) {
+      navigate({
+        to: "/auth",
+        search: { redirect: `/booking/${id}`, mode: "signin" },
+      });
+      return;
+    }
+
+    const { data, error } = await supabase.rpc("book_event", {
+      _event_id: event.id,
+      _guest_name: values.name,
+      _guest_email: values.email,
+      _guest_phone: values.phone,
+      _tickets: values.tickets,
     });
-    navigate({ to: "/success/$id", params: { id: booking.id } });
+
+    if (error) {
+      toast.error(error.message || "Booking failed");
+      return;
+    }
+
+    toast.success("Booking confirmed!");
+    navigate({ to: "/success/$id", params: { id: data as string } });
   };
+
+  if (loading || authLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <SiteHeader />
+        <div className="mx-auto max-w-7xl px-6 py-32 text-center text-muted-foreground">
+          Loading…
+        </div>
+      </div>
+    );
+  }
+
+  if (!event) {
+    return (
+      <div className="min-h-screen bg-background">
+        <SiteHeader />
+        <div className="mx-auto max-w-3xl px-6 py-32 text-center">
+          <h1 className="font-display text-5xl">Event not found</h1>
+          <Link to="/events" className="mt-6 inline-block text-sm link-underline">
+            ← Back to events
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Auth gate
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-background">
+        <SiteHeader />
+        <section className="mx-auto max-w-2xl px-6 py-24 text-center lg:py-32">
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-accent/10 text-accent"
+          >
+            <Lock className="h-7 w-7" />
+          </motion.div>
+          <h1 className="mt-8 font-display text-5xl text-balance">Sign in to book.</h1>
+          <p className="mt-5 text-muted-foreground">
+            Create a free account in seconds — your tickets, history and reminders all live in
+            one place.
+          </p>
+          <div className="mt-10 flex flex-wrap justify-center gap-4">
+            <Link
+              to="/auth"
+              search={{ redirect: `/booking/${id}`, mode: "signin" }}
+              className="inline-flex items-center gap-2 rounded-full bg-foreground px-6 py-3 text-sm text-background hover:bg-accent"
+            >
+              Sign in
+            </Link>
+            <Link
+              to="/auth"
+              search={{ redirect: `/booking/${id}`, mode: "signup" }}
+              className="inline-flex items-center gap-2 rounded-full border border-border px-6 py-3 text-sm hover:bg-card"
+            >
+              Create account
+            </Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -75,7 +177,7 @@ function BookingPage() {
       <section className="mx-auto max-w-6xl px-6 pt-10 pb-24 lg:px-10">
         <Link
           to="/events/$id"
-          params={{ id: event.id }}
+          params={{ id: event.slug }}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground link-underline"
         >
           <ArrowLeft className="h-4 w-4" /> Back to event
@@ -98,11 +200,7 @@ function BookingPage() {
 
             <form onSubmit={handleSubmit(onSubmit)} className="mt-10 space-y-6">
               <Field label="Full name" error={errors.name?.message}>
-                <input
-                  {...register("name")}
-                  placeholder="Ada Lovelace"
-                  className="input-field"
-                />
+                <input {...register("name")} placeholder="Ada Lovelace" className="input-field" />
               </Field>
 
               <div className="grid gap-6 sm:grid-cols-2">
@@ -160,7 +258,8 @@ function BookingPage() {
                 <h2 className="mt-3 font-display text-2xl">{event.title}</h2>
                 <div className="mt-3 space-y-1.5 text-sm text-muted-foreground">
                   <p className="inline-flex items-center gap-2">
-                    <Calendar className="h-3.5 w-3.5" /> {formatDate(event.date)} · {event.time}
+                    <Calendar className="h-3.5 w-3.5" /> {formatDate(event.event_date)} ·{" "}
+                    {event.event_time}
                   </p>
                   <p className="inline-flex items-center gap-2">
                     <MapPin className="h-3.5 w-3.5" /> {event.location}, {event.city}
@@ -168,12 +267,15 @@ function BookingPage() {
                 </div>
 
                 <div className="mt-6 space-y-2 border-t border-border pt-5 text-sm">
-                  <Row label={`Tickets × ${tickets}`} value={`$${(tickets * event.price).toFixed(2)}`} />
+                  <Row
+                    label={`Tickets × ${tickets}`}
+                    value={`$${(tickets * Number(event.price)).toFixed(2)}`}
+                  />
                   <Row label="Service fee" value="Included" />
                   <div className="flex items-baseline justify-between border-t border-border pt-3">
                     <span className="text-muted-foreground">Total</span>
                     <span className="font-display text-2xl">
-                      {event.price === 0 ? "Free" : `$${total.toFixed(2)}`}
+                      {Number(event.price) === 0 ? "Free" : `$${total.toFixed(2)}`}
                     </span>
                   </div>
                 </div>

@@ -1,11 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { motion } from "framer-motion";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { EventCard } from "@/components/event-card";
-import { getEvents, CATEGORIES, type EventCategory } from "@/lib/events-store";
+import {
+  CATEGORIES,
+  withDisplayImage,
+  type EventCategory,
+  type EventDisplay,
+  type EventRecord,
+} from "@/lib/event-helpers";
+import { supabase } from "@/integrations/supabase/client";
 
 interface EventsSearch {
   q: string;
@@ -16,7 +23,8 @@ export const Route = createFileRoute("/events")({
   validateSearch: (search: Record<string, unknown>): EventsSearch => ({
     q: typeof search.q === "string" ? search.q : "",
     category:
-      typeof search.category === "string" && CATEGORIES.includes(search.category as EventCategory)
+      typeof search.category === "string" &&
+      (CATEGORIES as readonly string[]).includes(search.category)
         ? (search.category as EventCategory)
         : "",
   }),
@@ -41,7 +49,19 @@ function EventsPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [q, setQ] = useState(search.q);
-  const allEvents = getEvents();
+  const [allEvents, setAllEvents] = useState<EventDisplay[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    supabase
+      .from("events")
+      .select("*")
+      .order("event_date", { ascending: true })
+      .then(({ data }) => {
+        if (data) setAllEvents((data as EventRecord[]).map(withDisplayImage));
+        setLoading(false);
+      });
+  }, []);
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -136,30 +156,36 @@ function EventsPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-6 py-16 lg:px-10 lg:py-24">
-        <p className="mb-8 text-sm text-muted-foreground">
-          {filtered.length} event{filtered.length === 1 ? "" : "s"} found
-        </p>
-
-        {filtered.length === 0 ? (
-          <div className="rounded-2xl border border-border bg-card p-12 text-center">
-            <p className="font-display text-2xl">No events match your search.</p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Try a different keyword or clear your filters.
-            </p>
-            <Link
-              to="/events"
-              search={{ q: "", category: "" }}
-              className="mt-6 inline-block text-sm link-underline"
-            >
-              Reset filters →
-            </Link>
-          </div>
+        {loading ? (
+          <p className="text-sm text-muted-foreground">Loading events…</p>
         ) : (
-          <div className="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((e, i) => (
-              <EventCard key={e.id} event={e} index={i} />
-            ))}
-          </div>
+          <>
+            <p className="mb-8 text-sm text-muted-foreground">
+              {filtered.length} event{filtered.length === 1 ? "" : "s"} found
+            </p>
+
+            {filtered.length === 0 ? (
+              <div className="rounded-2xl border border-border bg-card p-12 text-center">
+                <p className="font-display text-2xl">No events match your search.</p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Try a different keyword or clear your filters.
+                </p>
+                <Link
+                  to="/events"
+                  search={{ q: "", category: "" }}
+                  className="mt-6 inline-block text-sm link-underline"
+                >
+                  Reset filters →
+                </Link>
+              </div>
+            ) : (
+              <div className="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+                {filtered.map((e, i) => (
+                  <EventCard key={e.id} event={e} index={i} />
+                ))}
+              </div>
+            )}
+          </>
         )}
       </section>
 

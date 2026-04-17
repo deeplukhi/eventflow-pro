@@ -1,17 +1,27 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Check, Calendar, MapPin, Mail, ArrowRight } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { getBooking, getEvent, formatDate } from "@/lib/events-store";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  formatDate,
+  withDisplayImage,
+  type EventDisplay,
+  type EventRecord,
+} from "@/lib/event-helpers";
+
+interface BookingRow {
+  id: string;
+  event_id: string;
+  guest_name: string;
+  guest_email: string;
+  tickets: number;
+  total: number;
+}
 
 export const Route = createFileRoute("/success/$id")({
-  loader: ({ params }) => {
-    const booking = getBooking(params.id);
-    if (!booking) throw notFound();
-    const event = getEvent(booking.eventId);
-    return { booking, event };
-  },
   head: () => ({
     meta: [{ title: "Booking confirmed — Lumière" }],
   }),
@@ -19,7 +29,59 @@ export const Route = createFileRoute("/success/$id")({
 });
 
 function SuccessPage() {
-  const { booking, event } = Route.useLoaderData();
+  const { id } = Route.useParams();
+  const [booking, setBooking] = useState<BookingRow | null>(null);
+  const [event, setEvent] = useState<EventDisplay | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      const { data: b } = await supabase
+        .from("bookings")
+        .select("id, event_id, guest_name, guest_email, tickets, total")
+        .eq("id", id)
+        .maybeSingle();
+
+      if (b) {
+        setBooking(b as BookingRow);
+        const { data: e } = await supabase
+          .from("events")
+          .select("*")
+          .eq("id", b.event_id)
+          .maybeSingle();
+        if (e) setEvent(withDisplayImage(e as EventRecord));
+      }
+      setLoading(false);
+    })();
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <SiteHeader />
+        <div className="mx-auto max-w-3xl px-6 py-32 text-center text-muted-foreground">
+          Loading your booking…
+        </div>
+      </div>
+    );
+  }
+
+  if (!booking) {
+    return (
+      <div className="min-h-screen bg-background">
+        <SiteHeader />
+        <div className="mx-auto max-w-3xl px-6 py-32 text-center">
+          <h1 className="font-display text-5xl">Booking not found</h1>
+          <p className="mt-4 text-muted-foreground">
+            This booking may not exist or you might not have access.
+          </p>
+          <Link to="/events" className="mt-8 inline-block text-sm link-underline">
+            ← Browse events
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -49,9 +111,9 @@ function SuccessPage() {
           transition={{ delay: 0.3 }}
           className="mt-5 text-lg text-muted-foreground"
         >
-          Booking <span className="font-mono text-foreground">{booking.id}</span> confirmed. We've
-          sent a confirmation to{" "}
-          <span className="text-foreground">{booking.email}</span>.
+          Booking <span className="font-mono text-foreground">{booking.id.slice(0, 8)}</span>{" "}
+          confirmed. We've sent a confirmation to{" "}
+          <span className="text-foreground">{booking.guest_email}</span>.
         </motion.p>
 
         <motion.div
@@ -61,16 +123,19 @@ function SuccessPage() {
           className="mt-12 overflow-hidden rounded-3xl border border-border bg-card text-left shadow-soft"
         >
           {event && (
-            <img src={event.image} alt={event.eventTitle} className="aspect-[5/2] w-full object-cover" />
+            <img src={event.image} alt={event.title} className="aspect-[5/2] w-full object-cover" />
           )}
           <div className="p-8">
-            <p className="text-xs uppercase tracking-widest text-muted-foreground">Your reservation</p>
-            <h2 className="mt-2 font-display text-3xl">{booking.eventTitle}</h2>
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">
+              Your reservation
+            </p>
+            <h2 className="mt-2 font-display text-3xl">{event?.title ?? "Event"}</h2>
 
             {event && (
               <div className="mt-5 flex flex-wrap gap-x-8 gap-y-2 text-sm text-muted-foreground">
                 <span className="inline-flex items-center gap-2">
-                  <Calendar className="h-4 w-4" /> {formatDate(event.date)} · {event.time}
+                  <Calendar className="h-4 w-4" /> {formatDate(event.event_date)} ·{" "}
+                  {event.event_time}
                 </span>
                 <span className="inline-flex items-center gap-2">
                   <MapPin className="h-4 w-4" /> {event.location}, {event.city}
@@ -79,11 +144,13 @@ function SuccessPage() {
             )}
 
             <div className="mt-6 grid gap-4 border-t border-border pt-6 sm:grid-cols-3">
-              <Stat label="Guest" value={booking.name} />
+              <Stat label="Guest" value={booking.guest_name} />
               <Stat label="Tickets" value={String(booking.tickets)} />
               <Stat
                 label="Total paid"
-                value={booking.total === 0 ? "Free" : `$${booking.total.toFixed(2)}`}
+                value={
+                  Number(booking.total) === 0 ? "Free" : `$${Number(booking.total).toFixed(2)}`
+                }
               />
             </div>
 
@@ -101,16 +168,16 @@ function SuccessPage() {
           className="mt-10 flex flex-wrap justify-center gap-4"
         >
           <Link
-            to="/events"
+            to="/account"
             className="inline-flex items-center gap-2 rounded-full bg-foreground px-6 py-3 text-sm text-background transition hover:bg-accent"
           >
-            Browse more events <ArrowRight className="h-4 w-4" />
+            View my bookings <ArrowRight className="h-4 w-4" />
           </Link>
           <Link
-            to="/"
+            to="/events"
             className="inline-flex items-center gap-2 rounded-full border border-border px-6 py-3 text-sm transition hover:bg-card"
           >
-            Back home
+            Browse more events
           </Link>
         </motion.div>
       </section>
