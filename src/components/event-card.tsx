@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { Calendar, MapPin } from "lucide-react";
-import type { EventItem } from "@/lib/events-store";
-import { formatDate } from "@/lib/events-store";
+import type { EventDisplay } from "@/lib/event-helpers";
+import { formatDate } from "@/lib/event-helpers";
 
-export function EventCard({ event, index = 0 }: { event: EventItem; index?: number }) {
+export function EventCard({ event, index = 0 }: { event: EventDisplay; index?: number }) {
   return (
     <motion.article
       initial={{ opacity: 0, y: 24 }}
@@ -13,7 +13,7 @@ export function EventCard({ event, index = 0 }: { event: EventItem; index?: numb
       transition={{ duration: 0.5, delay: index * 0.05 }}
       className="group"
     >
-      <Link to="/events/$id" params={{ id: event.id }} className="block">
+      <Link to="/events/$id" params={{ id: event.slug }} className="block">
         <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-muted">
           <img
             src={event.image}
@@ -31,7 +31,7 @@ export function EventCard({ event, index = 0 }: { event: EventItem; index?: numb
             <h3 className="font-display text-2xl leading-tight text-balance">{event.title}</h3>
             <div className="mt-3 flex items-center gap-4 text-xs text-background/80">
               <span className="inline-flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5" /> {formatDate(event.date)}
+                <Calendar className="h-3.5 w-3.5" /> {formatDate(event.event_date)}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <MapPin className="h-3.5 w-3.5" /> {event.city}
@@ -42,7 +42,7 @@ export function EventCard({ event, index = 0 }: { event: EventItem; index?: numb
         <div className="mt-4 flex items-baseline justify-between">
           <p className="text-sm text-muted-foreground">{event.location}</p>
           <p className="font-display text-lg">
-            {event.price === 0 ? "Free" : `$${event.price}`}
+            {Number(event.price) === 0 ? "Free" : `$${Number(event.price)}`}
           </p>
         </div>
       </Link>
